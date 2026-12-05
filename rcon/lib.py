@@ -7,6 +7,8 @@ Provides UDP-based RCON communication using the Quake protocol.
 
 import socket
 import os
+import math
+import time
 from pathlib import Path
 
 
@@ -66,7 +68,9 @@ def send_rcon_command(server, port, password, command, timeout=5):
             sock.close()
 
 
-def send_status_query(server, port, timeout=5):
+def send_status_query(
+    server: str, port: int, timeout: float = 5, attempts: int = 1, interval: float = 1
+) -> bytes:
     """
     Send a getstatus query to a game server (no password needed).
 
@@ -74,31 +78,45 @@ def send_status_query(server, port, timeout=5):
         server: Server IP address or hostname
         port: Server port
         timeout: Socket timeout in seconds
+        attempts: Number of queries before giving up
+        interval: Seconds to wait between attempts
 
     Returns:
         bytes: Raw response data
 
     Raises:
-        Exception: If the query fails
+        ConnectionError: If no valid status response is received
+        ValueError: If timeout, attempts or interval is invalid
     """
-    try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.settimeout(timeout)
-        message = b"\xff\xff\xff\xff\x02getstatus"
-        sock.sendto(message, (server, port))
-        received, addr = sock.recvfrom(4096)
-        return received
-    except socket.timeout:
-        raise ConnectionError("Connection timed out")
-    except socket.gaierror:
-        raise ConnectionError("Could not resolve hostname")
-    except ConnectionRefusedError:
-        raise ConnectionError("Connection refused")
-    except socket.error as e:
-        raise ConnectionError(f"Socket error - {str(e)}")
-    finally:
-        if "sock" in locals():
-            sock.close()
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1")
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a positive finite number")
+    if not math.isfinite(interval) or interval < 0:
+        raise ValueError("interval must be a non-negative finite number")
+
+    error = ConnectionError("No valid status response")
+    for attempt in range(attempts):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.settimeout(timeout)
+                sock.connect((server, port))
+                sock.send(b"\xff\xff\xff\xff\x02getstatus")
+                received = sock.recv(65535)
+            if received.startswith(b"\xff\xff\xff\xff\x01statusResponse\n"):
+                return received
+            error = ConnectionError("Invalid status response")
+        except socket.timeout:
+            error = ConnectionError("Connection timed out")
+        except socket.gaierror:
+            error = ConnectionError("Could not resolve hostname")
+        except ConnectionRefusedError:
+            error = ConnectionError("Connection refused")
+        except OSError as exc:
+            error = ConnectionError(f"Socket error - {exc}")
+        if attempt + 1 < attempts:
+            time.sleep(interval)
+    raise error
 
 
 def validate_address(address):
