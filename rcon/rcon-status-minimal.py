@@ -4,6 +4,7 @@
 Minimal server status query — compact MOHAA server information.
 """
 
+import argparse
 import sys
 import os
 from lib import load_env_file, send_status_query, parse_server_response, DEFAULT_PORT
@@ -12,15 +13,33 @@ from lib import load_env_file, send_status_query, parse_server_response, DEFAULT
 def main():
     load_env_file()
 
-    server = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("RCON_SERVER")
-    port = int(os.environ.get("RCON_PORT", str(DEFAULT_PORT)))
-
-    if not server:
-        print("No server specified")
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description=__doc__.strip())
+    parser.add_argument("server", nargs="?", default=os.environ.get("RCON_SERVER"))
+    parser.add_argument(
+        "--port", type=int, default=int(os.environ.get("RCON_PORT", str(DEFAULT_PORT)))
+    )
+    parser.add_argument("--attempts", type=int, default=1)
+    parser.add_argument("--timeout", type=float, default=5)
+    parser.add_argument("--interval", type=float, default=1)
+    parser.add_argument(
+        "--quiet", action="store_true", help="Suppress successful output"
+    )
+    args = parser.parse_args()
+    if not args.server:
+        parser.error("provide a server address or set RCON_SERVER")
+    if not 1 <= args.port <= 65535:
+        parser.error("port must be between 1 and 65535")
 
     try:
-        received = send_status_query(server, port)
+        received = send_status_query(
+            args.server,
+            args.port,
+            timeout=args.timeout,
+            attempts=args.attempts,
+            interval=args.interval,
+        )
+        if args.quiet:
+            return
         server_info, players = parse_server_response(received)
 
         print(f"{server_info.get('sv_hostname', 'Unknown')}")
@@ -30,8 +49,8 @@ def main():
         for player in players:
             print(f"  {player['name']} ({player['score']})")
 
-    except Exception as e:
-        print(f"Failed to get server status: {e}")
+    except (ConnectionError, ValueError) as e:
+        print(f"Failed to get server status: {e}", file=sys.stderr)
         sys.exit(1)
 
 
