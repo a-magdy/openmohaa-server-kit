@@ -35,6 +35,19 @@ cp rcon/.env.example rcon/.env
 
 All Python scripts read defaults from `rcon/.env` when present.
 
+For a quiet readiness check, use the minimal status command:
+
+```bash
+python3 rcon/rcon-status-minimal.py <host> --port 12203 --quiet --attempts 10 --timeout 2 --interval 3
+```
+
+It exits successfully only for a valid OpenMoHAA status response. On failure it
+prints an error to stderr and exits nonzero. The worst case runtime is about
+`attempts * timeout + (attempts - 1) * interval` seconds (47 s for the example
+above), so set any CI step timeout above that. Only IPv4 addresses and hostnames
+are supported. The port defaults to `RCON_PORT`
+from the environment or `rcon/.env`, then 12203.
+
 ## In-Game Console
 
 1. Open the UI console in the game
