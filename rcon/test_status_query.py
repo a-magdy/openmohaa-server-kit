@@ -88,5 +88,18 @@ class QuietModeTest(unittest.TestCase):
         self.assertNotIn("Traceback", r.stderr)
 
 
+class StatusScriptTest(unittest.TestCase):
+    def test_bad_env_port_is_a_clean_error(self):
+        r = subprocess.run(
+            [sys.executable, os.path.join(HERE, "rcon-status.py"), "127.0.0.1"],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "RCON_PORT": "abc"},
+            cwd=HERE,
+        )
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("Traceback", r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
