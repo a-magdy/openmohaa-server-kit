@@ -75,6 +75,13 @@ class QuietModeTest(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("Failed to get server status", r.stderr)
 
+    def test_malformed_body_fails(self):
+        port = fake_server(b"\xff\xff\xff\xff\x01statusResponse\nGARBAGE")
+        for extra in ([], ["--quiet"]):
+            r = run_script("127.0.0.1", "--port", str(port), "--timeout", "2", *extra)
+            self.assertEqual(r.returncode, 1)
+            port = fake_server(b"\xff\xff\xff\xff\x01statusResponse\nGARBAGE")
+
     def test_bad_env_port_is_a_clean_error(self):
         r = run_script("127.0.0.1", "--quiet", env={"RCON_PORT": "abc"})
         self.assertEqual(r.returncode, 2)

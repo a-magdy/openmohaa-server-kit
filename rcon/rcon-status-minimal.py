@@ -42,9 +42,11 @@ def main():
             attempts=args.attempts,
             interval=args.interval,
         )
+        server_info, players = parse_server_response(received)
+        if not server_info.get("mapname"):
+            raise ValueError("Malformed status response")
         if args.quiet:
             return
-        server_info, players = parse_server_response(received)
 
         print(f"{server_info.get('sv_hostname', 'Unknown')}")
         print(f"Map: {server_info.get('mapname', 'Unknown')}")
