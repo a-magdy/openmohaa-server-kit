@@ -69,7 +69,12 @@ def format_server_info(server_info, players):
 def main():
     load_env_file()
 
-    port = int(os.environ.get("RCON_PORT", str(DEFAULT_PORT)))
+    env_port = os.environ.get("RCON_PORT", str(DEFAULT_PORT))
+    try:
+        port = int(env_port)
+    except ValueError:
+        print(f"Error: RCON_PORT must be a number, got {env_port!r}")
+        sys.exit(1)
 
     if len(sys.argv) > 1:
         server = sys.argv[1]
