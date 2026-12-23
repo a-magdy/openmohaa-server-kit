@@ -15,9 +15,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__.strip())
     parser.add_argument("server", nargs="?", default=os.environ.get("RCON_SERVER"))
-    parser.add_argument(
-        "--port", type=int, default=int(os.environ.get("RCON_PORT", str(DEFAULT_PORT)))
-    )
+    parser.add_argument("--port", type=int, default=None)
     parser.add_argument("--attempts", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=5)
     parser.add_argument("--interval", type=float, default=1)
@@ -27,6 +25,12 @@ def main():
     args = parser.parse_args()
     if not args.server:
         parser.error("provide a server address or set RCON_SERVER")
+    if args.port is None:
+        env_port = os.environ.get("RCON_PORT", str(DEFAULT_PORT))
+        try:
+            args.port = int(env_port)
+        except ValueError:
+            parser.error(f"RCON_PORT must be a number, got {env_port!r}")
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
 
@@ -49,7 +53,7 @@ def main():
         for player in players:
             print(f"  {player['name']} ({player['score']})")
 
-    except (ConnectionError, ValueError) as e:
+    except Exception as e:  # any failure is a failed status check
         print(f"Failed to get server status: {e}", file=sys.stderr)
         sys.exit(1)
 

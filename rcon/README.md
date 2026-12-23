@@ -42,7 +42,9 @@ python3 rcon/rcon-status-minimal.py <host> --port 12203 --quiet --attempts 10 --
 ```
 
 It exits successfully only for a valid OpenMoHAA status response. On failure it
-prints an error to stderr and exits nonzero. The port defaults to `RCON_PORT`
+prints an error to stderr and exits nonzero. The worst case runtime is about
+`attempts * timeout + (attempts - 1) * interval` seconds (58 s for the example
+above), so set any CI step timeout above that. The port defaults to `RCON_PORT`
 from the environment or `rcon/.env`, then 12203.
 
 ## In-Game Console
